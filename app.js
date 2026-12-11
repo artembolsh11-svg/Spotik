@@ -101,6 +101,7 @@ function saveTokens(data) {
   tokens = {
     access_token: data.access_token,
     refresh_token: data.refresh_token || (tokens && tokens.refresh_token) || null,
+    scope: data.scope || (tokens && tokens.scope) || "",
     expires_at: Date.now() + (data.expires_in ? data.expires_in - 60 : 3600) * 1000
   };
   localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
@@ -764,7 +765,21 @@ async function renderArtistView(id) {
 
 async function renderLikedView() {
   showLoading();
-  const items = await fetchAllPages("/me/tracks?limit=50");
+  let items;
+  try {
+    items = await fetchAllPages("/me/tracks?limit=50");
+  } catch (e) {
+    if (e.status === 403) {
+      const c = content();
+      c.innerHTML = "";
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "Нет доступа к любимым трекам. Выйди из аккаунта и войди заново, чтобы выдать нужное разрешение.";
+      c.append(p);
+      return;
+    }
+    throw e;
+  }
   const tracks = items.map((e) => (e && (e.track || e.item)) || null);
   const uris = tracks.filter(Boolean).map((t) => t.uri);
   const cover = tracks.filter(Boolean).length ? trackArtwork(tracks.find(Boolean)) : "";
@@ -776,7 +791,7 @@ async function renderLikedView() {
     image: cover,
     kind: "Плейлист",
     title: "Любимые треки",
-    sub: "• " + count + " треков",
+    sub: count + " треков",
     onPlay: () => uris.length && play({ uris: uris.slice(0, 100) })
   }));
   c.append(renderTracks(tracks, (i) => play({ uris: uris.slice(i, i + 100) })));
@@ -1117,6 +1132,12 @@ function bindEvents() {
   });
 }
 
+function hasRequiredScopes() {
+  if (!tokens || !tokens.scope) return false;
+  const have = tokens.scope.split(" ");
+  return cfg.scopes.every((s) => have.indexOf(s) !== -1);
+}
+
 async function init() {
   loadSettings();
   applySettings();
@@ -1137,6 +1158,12 @@ async function init() {
     } else {
       const saved = localStorage.getItem(TOKEN_KEY);
       if (saved) tokens = JSON.parse(saved);
+    }
+    if (tokens && !hasRequiredScopes()) {
+      tokens = null;
+      localStorage.removeItem(TOKEN_KEY);
+      showError("Обновились права доступа. Нажми «Войти» заново — так включатся любимые треки и рекомендации.");
+      return;
     }
     if (!tokens) {
       showLogin();
