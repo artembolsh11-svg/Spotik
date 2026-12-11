@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
   <title>Spotify Player</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -46,6 +47,9 @@
         <div class="topbar-right">
           <span id="deviceName" class="device-name"></span>
           <div id="user" class="user"></div>
+          <button id="settingsBtn" class="icon-btn" title="Настройки">
+            <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.4 4a8.4 8.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a8.3 8.3 0 0 0-2-1.2L15.4 3h-4l-.5 2.6a8.3 8.3 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a8.4 8.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a8.3 8.3 0 0 0 2 1.2l.5 2.6h4l.5-2.6a8.3 8.3 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>
+          </button>
           <button id="logoutBtn" class="btn-ghost" title="Выйти">Выйти</button>
         </div>
       </header>
@@ -96,6 +100,35 @@
       <input id="volume" class="volume" type="range" min="0" max="100" value="80">
     </div>
   </footer>
+
+  <div id="settings" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Настройки</h2>
+        <button id="closeSettings" class="icon-btn small" title="Закрыть">
+          <svg viewBox="0 0 24 24"><path d="M18.3 5.7L12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3 10.6 10.6 16.9 4.3z"/></svg>
+        </button>
+      </div>
+
+      <div class="setting">
+        <div class="setting-label">Цвет акцента</div>
+        <div class="swatches" id="swatches"></div>
+        <label class="custom-color">Свой цвет
+          <input type="color" id="accentColor" value="#1db954">
+        </label>
+      </div>
+
+      <div class="setting">
+        <div class="setting-label">Тема</div>
+        <div class="seg" id="themeSeg">
+          <button data-theme="dark">Тёмная</button>
+          <button data-theme="amoled">AMOLED</button>
+        </div>
+      </div>
+
+      <button id="resetSettings" class="btn-ghost">Сбросить</button>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
 
