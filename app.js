@@ -675,12 +675,18 @@ async function renderLibrary() {
 
 async function renderPlaylistView(id) {
   showLoading();
-  const [pl, items] = await Promise.all([
-    api("/playlists/" + id),
-    fetchAllPages("/playlists/" + id + "/tracks?limit=100")
-  ]);
-  const tracks = items.map((e) => (e && (e.track || e.item)) || null);
+  const pl = await api("/playlists/" + id);
+  let items = [];
+  let forbidden = false;
+  try {
+    items = await fetchAllPages("/playlists/" + id + "/items?limit=100");
+  } catch (e) {
+    if (e.status === 403) forbidden = true;
+    else throw e;
+  }
+  const tracks = items.map((e) => (e && (e.item || e.track)) || null);
   const count = tracks.filter(Boolean).length;
+  const owner = pl.owner ? pl.owner.display_name : "";
 
   const c = content();
   c.innerHTML = "";
@@ -688,9 +694,16 @@ async function renderPlaylistView(id) {
     image: imageOf(pl),
     kind: "Плейлист",
     title: pl.name,
-    sub: (pl.owner ? pl.owner.display_name : "") + " • " + count + " треков",
+    sub: forbidden ? owner + " • треки недоступны" : owner + " • " + count + " треков",
     onPlay: () => play({ context_uri: pl.uri })
   }));
+  if (forbidden) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "Spotify теперь показывает треки только для плейлистов, которые ты создал или где ты соавтор. Этот плейлист можно включить кнопкой Play, но список недоступен.";
+    c.append(p);
+    return;
+  }
   c.append(renderTracks(tracks, (i) => play({ context_uri: pl.uri, offset: { position: i } })));
 }
 
@@ -716,16 +729,10 @@ async function renderAlbumView(id) {
 
 async function renderArtistView(id) {
   showLoading();
-  const [artist, top, albums] = await Promise.all([
+  const [artist, albums] = await Promise.all([
     api("/artists/" + id),
-    api("/artists/" + id + "/top-tracks?market=from_token"),
-    api("/artists/" + id + "/albums?include_groups=album,single&limit=20&market=from_token")
+    api("/artists/" + id + "/albums?include_groups=album,single&limit=50&market=from_token")
   ]);
-  const topTracks = top && top.tracks ? top.tracks : [];
-  const uris = topTracks.map((t) => t.uri);
-  const followers = artist.followers && artist.followers.total
-    ? artist.followers.total.toLocaleString("ru-RU") + " подписчиков"
-    : "Исполнитель";
 
   const c = content();
   c.innerHTML = "";
@@ -733,15 +740,10 @@ async function renderArtistView(id) {
     image: imageOf(artist),
     kind: "Исполнитель",
     title: artist.name,
-    sub: followers,
+    sub: "Исполнитель",
     round: true,
-    onPlay: () => uris.length && play({ uris })
+    onPlay: () => play({ context_uri: artist.uri })
   }));
-
-  if (topTracks.length) {
-    c.append(sectionTitle("Популярные треки"));
-    c.append(renderTracks(topTracks, (i) => play({ uris, offset: { position: i } })));
-  }
 
   const albumItems = albums && albums.items ? albums.items : [];
   if (albumItems.length) {
@@ -866,16 +868,16 @@ function tickProgress() {
 
 async function updateLikeState() {
   const item = nowPlaying && nowPlaying.item;
-  if (!item || item.type === "episode" || !item.id) {
+  if (!item || item.type === "episode" || !item.uri) {
     currentTrackId = null;
     currentTrackSaved = false;
     updateHeartUI();
     return;
   }
-  if (item.id === currentTrackId) return;
-  currentTrackId = item.id;
+  if (item.uri === currentTrackId) return;
+  currentTrackId = item.uri;
   try {
-    const res = await api("/me/tracks/contains?ids=" + item.id);
+    const res = await api("/me/library/contains?uris=" + encodeURIComponent(item.uri));
     currentTrackSaved = !!(res && res[0]);
   } catch (e) {
     currentTrackSaved = false;
@@ -893,10 +895,11 @@ async function toggleLike() {
     return;
   }
   try {
+    const q = "/me/library?uris=" + encodeURIComponent(currentTrackId);
     if (currentTrackSaved) {
-      await api("/me/tracks?ids=" + currentTrackId, { method: "DELETE" });
+      await api(q, { method: "DELETE" });
     } else {
-      await api("/me/tracks?ids=" + currentTrackId, { method: "PUT" });
+      await api(q, { method: "PUT" });
     }
     currentTrackSaved = !currentTrackSaved;
     updateHeartUI();
